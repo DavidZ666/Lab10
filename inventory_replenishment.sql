@@ -66,37 +66,41 @@ SELECT @AsOf AS assumedInventorySnapshotDate,@Start AS shipmentStartInclusive,@E
 -- Result 2: first 10 product / warehouse rows in the specified order.
 SELECT TOP (10) * FROM #IRScreen ORDER BY warehouseId,inventoryStatus,monthsOfCover DESC,productId;
 
--- Result 3: warehouse action summary. Missing records remain separately visible.
-SELECT warehouseId,warehouseName,inventoryStatus,COUNT(*) AS productCount,
-       SUM(onHandUnits) AS recordedStockUnits,SUM(unitsShipped12m) AS shippedUnits12m,
-       SUM(unitsToLowCoverage) AS unitsToLowCoverage,
-       SUM(unitsAboveHighCoverage) AS unitsAboveHighCoverage
-FROM #IRScreen GROUP BY warehouseId,warehouseName,inventoryStatus
-ORDER BY warehouseId,inventoryStatus;
+-- Aggregate all product / warehouse rows before applying display limits.
+DROP TABLE IF EXISTS #IRProductSummary;
+SELECT productId,productName,
+       SUM(CASE WHEN warehouseId=1 THEN unitsToLowCoverage ELSE 0 END) AS kelownaGap,
+       SUM(CASE WHEN warehouseId=2 THEN unitsToLowCoverage ELSE 0 END) AS winnipegGap,
+       SUM(CASE WHEN warehouseId=3 THEN unitsToLowCoverage ELSE 0 END) AS torontoGap,
+       SUM(unitsToLowCoverage) AS totalReplenishmentGap,
+       SUM(CASE WHEN warehouseId=1 THEN unitsAboveHighCoverage ELSE 0 END) AS kelownaExcess,
+       SUM(CASE WHEN warehouseId=2 THEN unitsAboveHighCoverage ELSE 0 END) AS winnipegExcess,
+       SUM(CASE WHEN warehouseId=3 THEN unitsAboveHighCoverage ELSE 0 END) AS torontoExcess,
+       SUM(unitsAboveHighCoverage) AS totalExcessUnits,
+       SUM(CASE WHEN inventoryRecordExists=0 THEN 1 ELSE 0 END) AS missingWarehouseRecords
+INTO #IRProductSummary
+FROM #IRScreen GROUP BY productId,productName;
 
--- Result 4: potential transfer pairs, NOT a simultaneously executable plan.
--- One donor may appear in several rows: do not sum pair quantities or allocate
--- the same stock twice. Check costs, lead times and outstanding orders first.
-SELECT r.productId,r.productName,r.warehouseName AS receivingWarehouse,
-       r.unitsToLowCoverage AS receiverGap,d.warehouseName AS donorWarehouse,
-       d.unitsAboveHighCoverage AS donorExcess,
-       CASE WHEN r.unitsToLowCoverage<d.unitsAboveHighCoverage
-            THEN r.unitsToLowCoverage ELSE d.unitsAboveHighCoverage END AS pairwiseTransferCeiling
-FROM #IRScreen r JOIN #IRScreen d ON d.productId=r.productId AND d.warehouseId<>r.warehouseId
-WHERE r.unitsToLowCoverage>0 AND d.unitsAboveHighCoverage>0
-ORDER BY r.productId,r.warehouseId,d.warehouseId;
+-- Result 3: replenishment needs, up to 20 products with positive local gaps.
+-- Gaps are not external purchase quantities: assess transfers first.
+-- Warehouse IDs: 1 = Kelowna, 2 = Winnipeg, 3 = Toronto.
+SELECT TOP (20) productId,productName,kelownaGap,winnipegGap,torontoGap,
+       totalReplenishmentGap,totalExcessUnits,missingWarehouseRecords
+FROM #IRProductSummary
+WHERE totalReplenishmentGap>0
+ORDER BY totalReplenishmentGap DESC,productId;
 
--- Result 5: first 10 products by network coverage; do not sum warehouse cover ratios.
-SELECT TOP (10) productId,productName,SUM(onHandUnits) AS recordedNetworkStock,
-       SUM(CASE WHEN inventoryRecordExists=0 THEN 1 ELSE 0 END) AS missingWarehouseRecords,
-       SUM(unitsShipped12m) AS networkShipments12m,
-       CASE WHEN MIN(inventoryRecordExists)=1
-            THEN CAST(12.0*SUM(onHandUnits)/NULLIF(SUM(unitsShipped12m),0) AS decimal(18,4))
-       END AS networkMonthsOfCover
-FROM #IRScreen GROUP BY productId,productName
-ORDER BY networkMonthsOfCover DESC,productId;
+-- Result 4: surplus inventory, up to 20 products above six-month targets.
+-- Do not net local gaps against excess automatically. Validate demand and transfers.
+-- Stock with no historical shipments has undefined coverage and is excluded
+-- from the excess metric; it still needs separate review in the full source data.
+SELECT TOP (20) productId,productName,kelownaExcess,winnipegExcess,torontoExcess,
+       totalExcessUnits,totalReplenishmentGap,missingWarehouseRecords
+FROM #IRProductSummary
+WHERE totalExcessUnits>0
+ORDER BY totalExcessUnits DESC,productId;
 
--- Result 6: independent controls. Missing inventory is reported, not hidden.
+-- Result 5: independent controls. Missing inventory is reported, not hidden.
 DECLARE @StockDifference bigint=(SELECT SUM(CAST(onHandUnits AS bigint)) FROM #IRScreen)-
                                (SELECT SUM(CAST(quantity AS bigint)) FROM dbo.productinventory);
 DECLARE @ShipmentDifference bigint=(SELECT SUM(CAST(unitsShipped12m AS bigint)) FROM #IRScreen)-

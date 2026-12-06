@@ -2,7 +2,12 @@
 
 Source query: `inventory_replenishment.sql`  
 Database: `analysis`  
-Result 2 shows the first 10 of 600 rows. Result 5 shows the first 10 of 200 rows. All other result sets are complete; `NULL` is retained. Date boundaries and analytical assumptions are shown in the first table and documented in the SQL.
+Result 2 shows the first 10 of 600 product / warehouse rows. Results 3 and 4 aggregate all 600 rows by product and show up to 20 positive-gap or positive-excess products, respectively. Result 5 contains the validation checks.
+
+Results 3 and 4 were recalculated from the complete saved export in commit dc88f29; SQL was not rerun against the live database. Result 1, the first 10 detail rows and the original validation row are preserved from the saved export.
+
+Replenishment gaps are local shortages relative to one-month coverage, not final external purchase quantities. Review the same product's excess stock for possible transfers first. Excess units are stock above six-month coverage targets, not mandatory disposal quantities. Stock with no shipments has undefined coverage and is not counted in excess units; review it separately in the full source data. Missing warehouse records, if present, make totals incomplete. `NULL` is retained.
+
 
 ## 1. Parameters
 
@@ -29,73 +34,54 @@ Rows shown: 10 of 600 (first 10 rows in the original order).
 | 1 | Kelowna Warehouse | 200 | Everyday Cotton Socks 5 Pack | 127 | 1 | 6 | 5 | 0.500000 | 254.0000 | 2026-08-05 | Above high coverage threshold | 0 | 124 |
 | 1 | Kelowna Warehouse | 37 | Building Brick Starter Set | 21 | 1 | 1 | 1 | 0.083333 | 252.0000 | 2025-12-04 | Above high coverage threshold | 0 | 20 |
 
-## 3. Warehouse status summary
+## 3. Replenishment needs
 
-Rows: 12
+Rows shown: 13 of 13 eligible products (up to 20, descending by totalReplenishmentGap, then productId).
 
-| warehouseId | warehouseName | inventoryStatus | productCount | recordedStockUnits | shippedUnits12m | unitsToLowCoverage | unitsAboveHighCoverage |
+| productId | productName | kelownaGap | winnipegGap | torontoGap | totalReplenishmentGap | totalExcessUnits | missingWarehouseRecords |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Kelowna Warehouse | Above high coverage threshold | 184 | 4420 | 1304 | 0 | 3720 |
-| 1 | Kelowna Warehouse | Stock with no shipments in window | 9 | 87 | 0 | 0 | 0 |
-| 1 | Kelowna Warehouse | Within screening thresholds | 1 | 5 | 10 | 0 | 0 |
-| 1 | Kelowna Warehouse | Zero stock with historical shipments | 6 | 0 | 43 | 6 | 0 |
-| 2 | Winnipeg Warehouse | Above high coverage threshold | 153 | 3098 | 409 | 0 | 2847 |
-| 2 | Winnipeg Warehouse | No stock and no shipments | 4 | 0 | 0 | 0 | 0 |
-| 2 | Winnipeg Warehouse | Stock with no shipments in window | 41 | 1166 | 0 | 0 | 0 |
-| 2 | Winnipeg Warehouse | Zero stock with historical shipments | 2 | 0 | 3 | 2 | 0 |
-| 3 | Toronto Warehouse | Above high coverage threshold | 185 | 5316 | 3266 | 0 | 3642 |
-| 3 | Toronto Warehouse | Stock with no shipments in window | 1 | 4 | 0 | 0 | 0 |
-| 3 | Toronto Warehouse | Within screening thresholds | 9 | 120 | 270 | 0 | 0 |
-| 3 | Toronto Warehouse | Zero stock with historical shipments | 5 | 0 | 104 | 11 | 0 |
+| 185 | Insulated Winter Parka | 0 | 0 | 4 | 4 | 11 | 0 |
+| 63 | Ceramic Dinnerware Set | 0 | 0 | 3 | 3 | 15 | 0 |
+| 200 | Everyday Cotton Socks 5 Pack | 0 | 0 | 2 | 2 | 193 | 0 |
+| 6 | Pasta Variety Pack | 1 | 0 | 0 | 1 | 18 | 0 |
+| 50 | Portable Bike Repair Kit | 1 | 0 | 0 | 1 | 10 | 0 |
+| 52 | Bicycle Water Bottle Cage | 0 | 0 | 1 | 1 | 34 | 0 |
+| 71 | Pillow Pair | 1 | 0 | 0 | 1 | 7 | 0 |
+| 113 | Tablet 10 Inch | 1 | 0 | 0 | 1 | 14 | 0 |
+| 135 | Gardening Tool Set | 0 | 0 | 1 | 1 | 13 | 0 |
+| 136 | Camping Folding Chair | 1 | 0 | 0 | 1 | 23 | 0 |
+| 144 | Black Tea 30 Bags | 0 | 1 | 0 | 1 | 20 | 0 |
+| 159 | Mineral Water 24 Pack | 1 | 0 | 0 | 1 | 12 | 0 |
+| 181 | Cotton Crew Neck T-Shirt | 0 | 1 | 0 | 1 | 18 | 0 |
 
-## 4. Potential transfer pairs
+## 4. Surplus inventory
 
-Rows: 23
+Rows shown: 20 of 200 eligible products (up to 20, descending by totalExcessUnits, then productId).
 
-| productId | productName | receivingWarehouse | receiverGap | donorWarehouse | donorExcess | pairwiseTransferCeiling |
-| --- | --- | --- | --- | --- | --- | --- |
-| 6 | Pasta Variety Pack | Kelowna Warehouse | 1 | Winnipeg Warehouse | 11 | 1 |
-| 6 | Pasta Variety Pack | Kelowna Warehouse | 1 | Toronto Warehouse | 7 | 1 |
-| 50 | Portable Bike Repair Kit | Kelowna Warehouse | 1 | Toronto Warehouse | 10 | 1 |
-| 52 | Bicycle Water Bottle Cage | Toronto Warehouse | 1 | Kelowna Warehouse | 17 | 1 |
-| 52 | Bicycle Water Bottle Cage | Toronto Warehouse | 1 | Winnipeg Warehouse | 17 | 1 |
-| 63 | Ceramic Dinnerware Set | Toronto Warehouse | 3 | Kelowna Warehouse | 15 | 3 |
-| 71 | Pillow Pair | Kelowna Warehouse | 1 | Toronto Warehouse | 7 | 1 |
-| 113 | Tablet 10 Inch | Kelowna Warehouse | 1 | Winnipeg Warehouse | 6 | 1 |
-| 113 | Tablet 10 Inch | Kelowna Warehouse | 1 | Toronto Warehouse | 8 | 1 |
-| 135 | Gardening Tool Set | Toronto Warehouse | 1 | Kelowna Warehouse | 8 | 1 |
-| 135 | Gardening Tool Set | Toronto Warehouse | 1 | Winnipeg Warehouse | 5 | 1 |
-| 136 | Camping Folding Chair | Kelowna Warehouse | 1 | Winnipeg Warehouse | 8 | 1 |
-| 136 | Camping Folding Chair | Kelowna Warehouse | 1 | Toronto Warehouse | 15 | 1 |
-| 144 | Black Tea 30 Bags | Winnipeg Warehouse | 1 | Kelowna Warehouse | 13 | 1 |
-| 144 | Black Tea 30 Bags | Winnipeg Warehouse | 1 | Toronto Warehouse | 7 | 1 |
-| 159 | Mineral Water 24 Pack | Kelowna Warehouse | 1 | Winnipeg Warehouse | 2 | 1 |
-| 159 | Mineral Water 24 Pack | Kelowna Warehouse | 1 | Toronto Warehouse | 10 | 1 |
-| 181 | Cotton Crew Neck T-Shirt | Winnipeg Warehouse | 1 | Kelowna Warehouse | 13 | 1 |
-| 181 | Cotton Crew Neck T-Shirt | Winnipeg Warehouse | 1 | Toronto Warehouse | 5 | 1 |
-| 185 | Insulated Winter Parka | Toronto Warehouse | 4 | Kelowna Warehouse | 5 | 4 |
-| 185 | Insulated Winter Parka | Toronto Warehouse | 4 | Winnipeg Warehouse | 6 | 4 |
-| 200 | Everyday Cotton Socks 5 Pack | Toronto Warehouse | 2 | Kelowna Warehouse | 124 | 2 |
-| 200 | Everyday Cotton Socks 5 Pack | Toronto Warehouse | 2 | Winnipeg Warehouse | 69 | 2 |
+| productId | productName | kelownaExcess | winnipegExcess | torontoExcess | totalExcessUnits | totalReplenishmentGap | missingWarehouseRecords |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 20 | Plant Based Snack Box | 129 | 156 | 144 | 429 | 0 | 0 |
+| 119 | USB-C Charging Hub | 138 | 145 | 124 | 407 | 0 | 0 |
+| 154 | Coconut Water 6 Pack | 106 | 132 | 143 | 381 | 0 | 0 |
+| 160 | Decaf Coffee Beans 500g | 115 | 148 | 85 | 348 | 0 | 0 |
+| 140 | Yoga Exercise Mat | 78 | 79 | 150 | 307 | 0 | 0 |
+| 116 | Smart Fitness Watch | 93 | 88 | 82 | 263 | 0 | 0 |
+| 80 | Reusable Shopping Bag Set | 105 | 71 | 86 | 262 | 0 | 0 |
+| 60 | Urban Cycling Bell | 155 | 0 | 94 | 249 | 0 | 0 |
+| 100 | Air Purifier | 134 | 0 | 99 | 233 | 0 | 0 |
+| 58 | Bike Chain Lubricant | 121 | 31 | 80 | 232 | 0 | 0 |
+| 77 | Window Curtain Pair | 45 | 95 | 69 | 209 | 0 | 0 |
+| 39 | Holiday Craft Kit | 57 | 0 | 143 | 200 | 0 | 0 |
+| 139 | Winter Ice Traction Cleats | 18 | 104 | 77 | 199 | 0 | 0 |
+| 200 | Everyday Cotton Socks 5 Pack | 124 | 69 | 0 | 193 | 2 | 0 |
+| 180 | Nature Documentary Blu-ray | 107 | 0 | 82 | 189 | 0 | 0 |
+| 34 | Outdoor Bubble Wand Set | 36 | 0 | 143 | 179 | 0 | 0 |
+| 198 | Business Casual Shirt | 103 | 47 | 22 | 172 | 0 | 0 |
+| 178 | Language Learning Flashcards | 47 | 0 | 116 | 163 | 0 | 0 |
+| 17 | Olive Oil 750ml | 66 | 0 | 96 | 162 | 0 | 0 |
+| 99 | Clothes Steamer | 19 | 0 | 84 | 103 | 0 | 0 |
 
-## 5. Network inventory
-
-Rows shown: 10 of 200 (first 10 rows in the original order).
-
-| productId | productName | recordedNetworkStock | missingWarehouseRecords | networkShipments12m | networkMonthsOfCover |
-| --- | --- | --- | --- | --- | --- |
-| 39 | Holiday Craft Kit | 333 | 0 | 4 | 999.0000 |
-| 178 | Language Learning Flashcards | 288 | 0 | 8 | 432.0000 |
-| 60 | Urban Cycling Bell | 394 | 0 | 14 | 337.7143 |
-| 139 | Winter Ice Traction Cleats | 205 | 0 | 10 | 246.0000 |
-| 140 | Yoga Exercise Mat | 316 | 0 | 16 | 237.0000 |
-| 100 | Air Purifier | 381 | 0 | 24 | 190.5000 |
-| 58 | Bike Chain Lubricant | 242 | 0 | 17 | 170.8235 |
-| 119 | USB-C Charging Hub | 423 | 0 | 31 | 163.7419 |
-| 180 | Nature Documentary Blu-ray | 197 | 0 | 15 | 157.6000 |
-| 77 | Window Curtain Pair | 220 | 0 | 20 | 132.0000 |
-
-## 6. Validation
+## 5. Validation
 
 Rows: 1
 
