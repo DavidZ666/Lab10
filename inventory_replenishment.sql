@@ -63,8 +63,8 @@ SELECT @AsOf AS assumedInventorySnapshotDate,@Start AS shipmentStartInclusive,@E
        (SELECT MAX(shipmentDate) FROM dbo.shipment) AS latestRecordedShipment,
        @LowMonths AS lowCoverageMonths,@HighMonths AS highCoverageMonths;
 
--- Result 2: one row per product / warehouse, including zero demand.
-SELECT * FROM #IRScreen ORDER BY warehouseId,inventoryStatus,monthsOfCover DESC,productId;
+-- Result 2: first 10 product / warehouse rows in the specified order.
+SELECT TOP (10) * FROM #IRScreen ORDER BY warehouseId,inventoryStatus,monthsOfCover DESC,productId;
 
 -- Result 3: warehouse action summary. Missing records remain separately visible.
 SELECT warehouseId,warehouseName,inventoryStatus,COUNT(*) AS productCount,
@@ -86,8 +86,8 @@ FROM #IRScreen r JOIN #IRScreen d ON d.productId=r.productId AND d.warehouseId<>
 WHERE r.unitsToLowCoverage>0 AND d.unitsAboveHighCoverage>0
 ORDER BY r.productId,r.warehouseId,d.warehouseId;
 
--- Result 5: each product's total inventory; do not sum warehouse cover ratios.
-SELECT productId,productName,SUM(onHandUnits) AS recordedNetworkStock,
+-- Result 5: first 10 products by network coverage; do not sum warehouse cover ratios.
+SELECT TOP (10) productId,productName,SUM(onHandUnits) AS recordedNetworkStock,
        SUM(CASE WHEN inventoryRecordExists=0 THEN 1 ELSE 0 END) AS missingWarehouseRecords,
        SUM(unitsShipped12m) AS networkShipments12m,
        CASE WHEN MIN(inventoryRecordExists)=1
