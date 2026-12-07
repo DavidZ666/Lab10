@@ -82,7 +82,7 @@ SELECT paymentType,priorRevenue,currentRevenue,currentRevenue-priorRevenue AS re
 FROM Shares ORDER BY currentRevenue DESC;
 
 -- Result 4: monthly data for plotting (last month may be incomplete).
-SELECT DATEFROMPARTS(YEAR(orderDate),MONTH(orderDate),1) AS monthStart,paymentType,
+SELECT TOP (10) DATEFROMPARTS(YEAR(orderDate),MONTH(orderDate),1) AS monthStart,paymentType,
  COUNT(*) AS orderCount,SUM(totalAmount) AS revenue,
  CASE WHEN EOMONTH(orderDate)>@AsOf THEN 'Partial month' ELSE 'Full month' END AS coverage
 FROM #PMOrders
