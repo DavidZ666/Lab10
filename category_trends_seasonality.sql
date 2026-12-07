@@ -50,7 +50,7 @@ SELECT @FirstDate AS firstRecordedOrder,@AsOf AS dataCutoff,
        'All order lines; line-price revenue' AS revenueBasis;
 
 -- Result 2: monthly trends. Suppress YoY when either month is incomplete.
-SELECT m.*,CAST(m.revenue/NULLIF(SUM(m.revenue) OVER(PARTITION BY m.monthStart),0)
+SELECT TOP (10) m.*,CAST(m.revenue/NULLIF(SUM(m.revenue) OVER(PARTITION BY m.monthStart),0)
                    AS decimal(18,6)) AS monthlyCategoryRevenueShare,
        CASE WHEN m.isCompleteMonth=1 AND p.isCompleteMonth=1
             THEN CAST((m.revenue-p.revenue)/NULLIF(p.revenue,0) AS decimal(18,6))
@@ -82,7 +82,7 @@ INTO #CTSeason FROM #CTMonthly m JOIN #CTAnnual a
  ON a.categoryId=m.categoryId AND a.salesYear=YEAR(m.monthStart);
 
 -- Result 4: normalized seasonal detail (supports verification and charting).
-SELECT * FROM #CTSeason ORDER BY categoryName,salesYear,monthNumber;
+SELECT TOP (10) * FROM #CTSeason ORDER BY categoryName,salesYear,monthNumber;
 
 -- Result 5: seasonal pattern and consistency. 1.00 = average month.
 ;WITH Seasonal AS (

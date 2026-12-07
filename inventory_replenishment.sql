@@ -82,8 +82,6 @@ INTO #IRProductSummary
 FROM #IRScreen GROUP BY productId,productName;
 
 -- Result 3: replenishment needs, up to 20 products with positive local gaps.
--- Gaps are not external purchase quantities: assess transfers first.
--- Warehouse IDs: 1 = Kelowna, 2 = Winnipeg, 3 = Toronto.
 SELECT TOP (20) productId,productName,kelownaGap,winnipegGap,torontoGap,
        totalReplenishmentGap,totalExcessUnits,missingWarehouseRecords
 FROM #IRProductSummary
@@ -91,9 +89,6 @@ WHERE totalReplenishmentGap>0
 ORDER BY totalReplenishmentGap DESC,productId;
 
 -- Result 4: surplus inventory, up to 20 products above six-month targets.
--- Do not net local gaps against excess automatically. Validate demand and transfers.
--- Stock with no historical shipments has undefined coverage and is excluded
--- from the excess metric; it still needs separate review in the full source data.
 SELECT TOP (20) productId,productName,kelownaExcess,winnipegExcess,torontoExcess,
        totalExcessUnits,totalReplenishmentGap,missingWarehouseRecords
 FROM #IRProductSummary
